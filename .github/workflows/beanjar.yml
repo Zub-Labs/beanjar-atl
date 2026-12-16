@@ -1,0 +1,46 @@
+name: BeanJar ATL
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: 'JSON array of {name,fileid,kernel} using an LG firmware file ID'
+        required: true
+        default: '[{"name":"webOS-9.2.2","fileid":"VjAQe5XrsssF6X6uil93sQ","kernel":"x86-64"}]'
+permissions:
+  contents: read
+jobs:
+  tv:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(inputs.jobs) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 155
+    name: ${{ matrix.name }} (${{ matrix.kernel }})
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch public releases and boot an isolated TV
+        env:
+          FILEID: ${{ matrix.fileid }}
+          KERNEL: ${{ matrix.kernel }}
+        run: bash atl-test.sh
+      - name: Record results
+        if: always()
+        run: |
+          if test -s out/results.txt; then
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+            cat out/results.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: observations-${{ strategy.job-index }}
+          retention-days: 5
+          path: |
+            out/results.txt
+            out/evidence/*.png
