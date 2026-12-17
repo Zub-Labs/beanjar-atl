@@ -49,7 +49,7 @@ ar p /w/manager.ipk data.tar.gz |tar xzO --wildcards '*/bin/clean.ipk' >/w/clean
 timeout 600 beanjar ares-install -d tv1 /w/clean.ipk >/tmp/helper.log 2>&1 || exit 1
 sleep 8
 js=/media/developer/apps/usr/palm/services/$MID.clean.service/service.js
-gsh "sed -i '/var done = hold/a setTimeout(function(){},90000);' $js && grep -c 90000 $js" || exit 1
+gsh "sed -i '/^S.register(/a setTimeout(function(){},90000);' $js && grep -c 90000 $js" || exit 1
 res experiment timer_only
 for attempt in 1 2; do
     timeout 900 beanjar ares-install -d tv1 /w/manager.ipk >/tmp/install.log 2>&1
@@ -62,6 +62,8 @@ for attempt in 1 2; do
     done
     res manager_registry_$attempt "$reg"
     res manager_disk_$attempt "$(disk "$MID")"
+    js=/media/developer/apps/usr/palm/services/$MID.service/service.js
+    gsh "sed -i '/^S.register(/a setTimeout(function(){},30000);' $js && grep -c 30000 $js" || exit 1
     result=$(call_app "$sam/launch" "$MID")
     res manager_launch_$attempt "$result"
     [ "$result" = -101 ] || break
