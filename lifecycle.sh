@@ -44,6 +44,13 @@ sleep 15
 timeout 90 beanjar screensaver stop tv1 --json >/dev/null 2>&1
 press HOME
 sleep 8
+# Timing experiment on the release JS helper. Leave the original package untouched.
+ar p /w/manager.ipk data.tar.gz |tar xzO --wildcards '*/bin/clean.ipk' >/w/clean.ipk || exit 1
+timeout 600 beanjar ares-install -d tv1 /w/clean.ipk >/tmp/helper.log 2>&1 || exit 1
+sleep 8
+js=/media/developer/apps/usr/palm/services/$MID.clean.service/service.js
+gsh "sed -i '/^S.register(.fired/,\$ { /activitymanager\/complete/d; /if (act.activityId)/d; s/m.respond({ returnValue: true });/setTimeout(function(){m.respond({ returnValue: true });},20000);/; }' $js && grep -c 20000 $js" || exit 1
+res experiment delayed_ack
 for attempt in 1 2; do
     timeout 900 beanjar ares-install -d tv1 /w/manager.ipk >/tmp/install.log 2>&1
     res install_rc_$attempt "$?"
@@ -185,6 +192,7 @@ for t in 10 75 180; do
     done
     [ "$gone" = yes ] && break
 done
+gsh "grep -ahiE 'clean: |idle timer|TypeError|uncaught exception' /var/log/messages /var/log/legacy-log 2>/dev/null |tail -45 |cut -c1-355" |grep -Eiv 'pin|token|cookie|secret|password'
 res automatic_cleanup "$gone"
 res both_default_launches "$passed"
 res sequence complete
