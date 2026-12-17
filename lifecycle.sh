@@ -68,6 +68,7 @@ service() { gsh "luna-send -n 1 -w 30000 luna://$1.service/$2 '{}'" |head -c800;
 gsh "ls -l /media/developer/apps/usr/palm/services/$MID.service/;node --version;ls /var/log/ |head -50"
 gsh_in "cat >>/media/developer/apps/usr/palm/services/$helper.service/service.js" </w/trace.js || exit 1
 gsh_in "cat >>/media/developer/apps/usr/palm/services/$MID.service/service.js" < <(sed "/^var pub0/,$ d" /w/trace.js) || exit 1
+for target in "$MID" "$helper";do gsh "echo 'setTimeout(function(){ console.log(\"BJ timer expired\"); },30000);' >>/media/developer/apps/usr/palm/services/$target.service/service.js";done
 res marker-arm "$(service "$MID" arm)"
 sleep 3;res retry-marker "$(service "$MID" arm)"
 res helper-arm "$(service "$helper" arm)"
