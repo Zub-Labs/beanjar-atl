@@ -67,8 +67,11 @@ except Exception: print("no activity response")'
 service() { gsh "luna-send -n 1 -w 30000 luna://$1.service/$2 '{}'" |head -c800; }
 gsh "ls -l /media/developer/apps/usr/palm/services/$MID.service/;node --version;ls /var/log/ |head -50"
 gsh_in "cat >>/media/developer/apps/usr/palm/services/$helper.service/service.js" </w/trace.js || exit 1
+gsh_in "cat >>/media/developer/apps/usr/palm/services/$MID.service/service.js" < <(sed "/^var pub0/,$ d" /w/trace.js) || exit 1
 res marker-arm "$(service "$MID" arm)"
+sleep 3;res retry-marker "$(service "$MID" arm)"
 res helper-arm "$(service "$helper" arm)"
+sleep 3;res retry-helper "$(service "$helper" arm)"
 sleep 10
 probe before
 res remove "$(call_app luna://com.webos.appInstallService/dev/remove "$MID")"
@@ -79,5 +82,5 @@ if [ "$(registered "$helper")" = yes ]; then
     sleep 20
     probe manual
 fi
-gsh "grep -ahiE 'webosatl[.](clean|service)|clean: |BJ |segfault|service.js|TypeError|nodejs|uncaught exception|Cannot find module' /var/log/messages /var/log/legacy-log 2>/dev/null |tail -150 |cut -c1-420" |grep -Eiv 'pin|token|cookie|secret|password'
+gsh "grep -ahiE 'webosatl[.](clean|service)|clean: |LSHub|SIG[A-Z]+|node|node:|crash|BJ |segfault|service.js|TypeError|nodejs|uncaught exception|Cannot find module' /var/log/messages /var/log/legacy-log 2>/dev/null |grep -vE '[m]ount:|\x2emount' |tail -180 |cut -c1-420" |grep -Eiv 'pin|token|cookie|secret|password'
 res sequence complete
