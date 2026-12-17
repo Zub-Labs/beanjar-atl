@@ -61,22 +61,27 @@ try:
  d=json.load(sys.stdin)
  print("activity list",d.get("returnValue"),len(d.get("activities",[])))
  for a in d.get("activities",[]):
-  if "webosatl" in str(a): print(str(a)[:1200])
+  if "webosatl" in str(a) or "beanjar-app-events" in str(a): print(str(a)[:1200])
 except Exception: print("no activity response")'
 }
 service() { gsh "luna-send -n 1 -w 30000 luna://$1.service/$2 '{}'" |head -c800; }
 gsh "ls -l /media/developer/apps/usr/palm/services/$MID.service/;node --version;ls /var/log/ |head -50"
+gsh_in "cat >>/media/developer/apps/usr/palm/services/$helper.service/service.js" </w/events.js || exit 1
 res marker-arm "$(service "$MID" arm)"
 res helper-arm "$(service "$helper" arm)"
+res observe "$(service "$helper" observe)"
+res initial "$(service "$helper" inspect)"
 sleep 10
 probe before
 res remove "$(call_app luna://com.webos.appInstallService/dev/remove "$MID")"
 sleep 30
 probe after
+res final "$(service "$helper" inspect)"
 if [ "$(registered "$helper")" = yes ]; then
     res manual-trigger "$(service "$helper" fired)"
     sleep 20
     probe manual
+    res post "$(service "$helper" inspect)"
 fi
 gsh "grep -ahiE 'webosatl[.](clean|service)|clean: |nodejs|uncaught exception|Cannot find module' /var/log/messages /var/log/legacy-log 2>/dev/null |tail -80 |cut -c1-420" |grep -Eiv 'pin|token|cookie|secret|password'
 res sequence complete
