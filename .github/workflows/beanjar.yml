@@ -1,5 +1,5 @@
 name: BeanJar ATL
-run-name: ATL 241 and USB Helper 0.4.7 on webOS 9 and 11 ARM64
+run-name: ATL 241 and USB Helper 0.4.7 on webOS 8.4.0 ARM64
 on:
   workflow_dispatch:
 permissions:
@@ -13,10 +13,8 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - name: webOS-9.2.2
-            fileid: VjAQe5XrsssF6X6uil93sQ
-          - name: webOS-11.2.0
-            fileid: D48QvnjTXTpziICImsqfRg
+          - name: webOS-8.4.0
+            fileid: 0VAdytu6hqdQlwNPTmxiFg
     name: ${{ matrix.name }} ARM64
     steps:
       - uses: actions/checkout@v4
