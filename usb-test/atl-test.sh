@@ -9,7 +9,7 @@ fetch() {
 }
 base=https://github.com/Zub-Labs/beanjar-atl/releases/download/usb-test-241
 fetch upgrade.ipk "$base/io.github.sarahahzub.webosatl_0.2.241_arm.ipk" e09d154259d5c1231e1bc17e12b85e5cf1ad9d14eed9a6b779e079256ea6adf5
-fetch helper.ipk "$base/io.github.sarahahzub.atlstorage_0.4.6_all.ipk" 1d40f4fbb09e489c6779ad9845e0c4f8836f7f37a58b24c02a87f721d51a037a
+fetch helper.ipk "https://github.com/Zub-Labs/beanjar-atl/releases/download/usb-helper-0.4.7/io.github.sarahahzub.atlstorage_0.4.7_all.ipk" 07e1f81b9cdaba0d32e677603f12b60021e8daf5a630ca33ee5b7e4fb45b70a6
 ar p helper.ipk data.tar.gz | tar xzO --wildcards '*/installer.js' >installer.js
 node -e 'global.window=global;require("./installer.js");process.stdout.write("#!/bin/sh\n"+atlSetup+" \"$@\"\n")' >cmd
 fetch run.sh https://raw.githubusercontent.com/sarahahzub/beanjar-runner/916823ed522883f0cfb4f386564f1776ec563c97/run.sh 4ac0c4a33ef62786e3c4c206620cec78eb27b9674f2408e40d99deb824850925

@@ -212,7 +212,17 @@ helper(){
     printf '%s' "$j" | python3 -c 'import sys,json
 d=json.load(sys.stdin)
 print({k:d[k] for k in ("notice","error","online","runtime","image","moved","pending","queued","enabled","prepared") if k in d})
-sys.exit("error" in d)' || fail "helper-$1"
+sys.exit("error" in d)' || {
+        case "$j" in
+            *"Unexpected jail USB directory"*) res mount_issue parent_identity ;;
+            *"Unsafe jail mount target"*) res mount_issue target ;;
+            *"Unexpected jail volume"*) res mount_issue foreign_volume ;;
+            *"USB invisible"*) res mount_issue not_visible ;;
+            *"Jail USB mount failed"*) res mount_issue syscall ;;
+            *"close "*|*"Close ATL"*) res mount_issue busy ;;
+        esac
+        fail "helper-$1"
+    }
     reply=$j
 }
 verify(){
@@ -227,6 +237,17 @@ assert d["online"] and d["runtime"] and d["enabled"] and d["moved"]==2 and not d
       test \"\$(readlink $root/\$a/app.apk)\" = $usb/apps/\$a/payload/app.apk && test -s $root/\$a/app.apk || exit 1
     done" || fail "$1-links"
     res "storage-$1" verified
+    # Record what the app jail sees separately from the host link check.
+    local a j visible
+    for a in "$smart" "$vlc"; do
+        j=/var/palm/jail/$a
+        if gsh "test -x $j$usb/runtime/AppRun && test -f $j$usb/apps/$a/private/.ready && test \"\$(stat -c %d:%i $j$usb)\" = \"\$(stat -c %d:%i $usb)\"" >/dev/null; then
+            visible=yes
+        else
+            visible=no
+        fi
+        res "jail-$1-${a##*.}" "$visible"
+    done
 }
 pair internal
 # Hot plug after startup to avoid changing boot-time media and app discovery.
@@ -250,7 +271,18 @@ gsh "grep -E ' /tmp/usb | /var/palm/jail/[^ ]+/tmp/usb ' /proc/self/mountinfo | 
 timeout 600 beanjar ares-install -d tv1 /w/helper.ipk >/tmp/helper.log 2>&1 || fail helper_install
 sleep 10
 gsh "stat -c '%u:%g %n' /var/palm/jail/$MID*; ls -l /sys/class/block/sd*; blkid /dev/sda1" || fail usb_device
-helper status
+# Old SAM builds can acknowledge close before the UID has exited.
+# Wait for the real helper to clear its busy notice, never bypass the guard.
+for attempt in {1..12}; do
+    helper status
+    [[ $reply == *"Close ATL and all Android apps first."* ]] || break
+    res "waiting_for_idle_$attempt" yes
+    if (( attempt == 1 || attempt == 6 )); then
+        for a in "$smart" "$vlc" "$MID"; do close_app "$a"; done
+    fi
+    sleep 10
+done
+[[ $reply != *"Close ATL and all Android apps first."* ]] || fail apps_still_active
 choice=$(echo "$reply"|python3 -c 'import json,sys,re
 o,=json.load(sys.stdin)["options"]
 assert o["ready"] and not o["format"] and o["label"].startswith("/dev/sda1 ") and re.fullmatch("[0-9a-f]{74}",o["token"])
