@@ -1,46 +1,49 @@
 name: BeanJar ATL
+run-name: ATL 241 and USB Helper 0.4.6 on four ARM64 webOS guests
 on:
   workflow_dispatch:
-    inputs:
-      jobs:
-        description: 'JSON array of {name,fileid,kernel} using an LG firmware file ID'
-        required: true
-        default: '[{"name":"webOS-9.2.2","fileid":"VjAQe5XrsssF6X6uil93sQ","kernel":"x86-64"}]'
 permissions:
   contents: read
 jobs:
   tv:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 165
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        include: ${{ fromJSON(inputs.jobs) }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 155
-    name: ${{ matrix.name }} (${{ matrix.kernel }})
+        include:
+          - name: webOS-5.6.2
+            fileid: kSU58pfmEqqUcnK44fyIg
+          - name: webOS-6.5.3
+            fileid: H5xhxqs1SVbP5daoZi0NJg
+          - name: webOS-8.4.0
+            fileid: 0VAdytu6hqdQlwNPTmxiFg
+          - name: webOS-10.3.2
+            fileid: sxKRmH785Ww01buv5NgMCw
+    name: ${{ matrix.name }} ARM64
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Fetch public releases and boot an isolated TV
+          sparse-checkout: usb-test
+      - name: Verify packages and run the USB migration tests
+        working-directory: usb-test
         env:
           FILEID: ${{ matrix.fileid }}
-          KERNEL: ${{ matrix.kernel }}
-        run: bash atl-test.sh
-      - name: Record results
+          EXPECTED: ${{ matrix.name }}
+          KERNEL: arm64
+        run: |
+          # Raw guest diagnostics and screenshots stay on this ephemeral runner.
+          bash atl-test.sh > "$RUNNER_TEMP/beanjar.log" 2>&1
+      - name: Publish test measurements
         if: always()
         run: |
-          if test -s out/results.txt; then
-            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
-            cat out/results.txt >> "$GITHUB_STEP_SUMMARY"
-            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^(upgrade.ipk|helper.ipk|manager.ipk|smart.apk|vlc.apk|run.sh): OK$|^== [a-z-]+ \(t=[0-9]+s\)$' "$RUNNER_TEMP/beanjar.log" || true
+          if test -s usb-test/out/results.txt; then
+            {
+              echo '~~~'
+              grep -E '^[a-zA-Z0-9_-]+=[a-zA-Z0-9_. -]{1,100}$' usb-test/out/results.txt || true
+              echo '~~~'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        continue-on-error: true
-        with:
-          name: observations-${{ strategy.job-index }}
-          retention-days: 5
-          path: |
-            out/results.txt
-            out/evidence/*.png
